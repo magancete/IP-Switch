@@ -278,6 +278,13 @@
 
                         <StackPanel Grid.Column="2">
                             <StackPanel Style="{StaticResource AdvancedGroup}">
+                                <TextBlock Text="{DynamicResource Edit_Vlan}" Style="{StaticResource AdvancedLabel}"/>
+                                <ui:TextBox PlaceholderText="{DynamicResource Edit_VlanPlaceholder}"
+                                            Text="{Binding VlanText, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="{DynamicResource Edit_VlanHint}" Style="{StaticResource HintText}"/>
+                            </StackPanel>
+
+                            <StackPanel Style="{StaticResource AdvancedGroup}">
                                 <TextBlock Text="{DynamicResource Edit_Metric}" Style="{StaticResource AdvancedLabel}"/>
                                 <ui:TextBox Text="{Binding GatewayMetricText, UpdateSourceTrigger=PropertyChanged}" />
                                 <TextBlock Text="{DynamicResource Edit_MetricHint}" Style="{StaticResource HintText}"/>

@@ -1,0 +1,100 @@
+<Page x:Class="IPSwitch.Pages.CapturePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
+      ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      mc:Ignorable="d"
+      ScrollViewer.CanContentScroll="False"
+      Title="Capture">
+    <!--
+        Packet capture: live list of the IPv4 packets of one local address (or of an opened .pcap file), quick filter,
+        header fields and hexadecimal dump of the selected packet, and saving as .pcap.
+        Column headers are set in code because DataGridColumn does not support DynamicResource.
+    -->
+
+    <Page.Resources>
+        <!-- Translucent accent: the selected row stays readable with the normal text color in both themes -->
+        <SolidColorBrush x:Key="SelectedRowBrush" Color="{DynamicResource SystemAccentColor}" Opacity="0.35" />
+    </Page.Resources>
+
+    <Grid Margin="0,0,0,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Address to listen on and actions: wraps on narrow windows -->
+        <WrapPanel Grid.Row="0">
+            <ComboBox x:Name="SourceBox" MinWidth="250" Margin="0,0,8,8" ToolTip="{DynamicResource Capture_SourceTip}" />
+            <ui:Button x:Name="StartButton" Appearance="Primary" Margin="0,0,8,8" Padding="16,8"
+                       Icon="{ui:SymbolIcon Play24}" Content="{DynamicResource Capture_Start}" Click="OnStartClick" />
+            <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="12,8" Icon="{ui:SymbolIcon Delete24}"
+                       ToolTip="{DynamicResource Capture_Clear}" Click="OnClearClick" />
+            <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="12,8" Icon="{ui:SymbolIcon FolderOpen24}"
+                       ToolTip="{DynamicResource Capture_Open}" Click="OnOpenClick" />
+            <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="12,8" Icon="{ui:SymbolIcon Save24}"
+                       ToolTip="{DynamicResource Capture_Save}" Click="OnSaveClick" />
+        </WrapPanel>
+
+        <ui:TextBox x:Name="FilterBox" Grid.Row="1" Margin="0,0,0,8" ClearButtonEnabled="True"
+                    Icon="{ui:SymbolIcon Filter24}" PlaceholderText="{DynamicResource Capture_FilterPlaceholder}"
+                    TextChanged="OnFilterChanged" />
+
+        <TextBlock x:Name="StatusText" Grid.Row="2" Margin="4,0,0,12" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+        <ui:DataGrid x:Name="PacketsGrid" Grid.Row="3"
+                     AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
+                     SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="None"
+                     CanUserResizeColumns="True" CanUserReorderColumns="False" CanUserSortColumns="False"
+                     HorizontalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     AlternationCount="2"
+                     RowBackground="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                     AlternatingRowBackground="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                     RowHeight="24" MinRowHeight="24" FontSize="12"
+                     SelectionChanged="OnPacketSelected">
+            <!-- Compact rows: a capture has thousands of lines -->
+            <ui:DataGrid.RowStyle>
+                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="0" />
+                </Style>
+            </ui:DataGrid.RowStyle>
+            <ui:DataGrid.CellStyle>
+                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                    <Setter Property="Padding" Value="8,0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Style.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="{StaticResource SelectedRowBrush}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource SelectedRowBrush}" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </ui:DataGrid.CellStyle>
+            <ui:DataGrid.Columns>
+                <DataGridTextColumn x:Name="ColNumber" Binding="{Binding Number}" Width="Auto" MinWidth="60" />
+                <DataGridTextColumn x:Name="ColTime" Binding="{Binding TimeText}" Width="Auto" MinWidth="100" />
+                <DataGridTextColumn x:Name="ColSource" Binding="{Binding Source}" Width="Auto" MinWidth="120" />
+                <DataGridTextColumn x:Name="ColDestination" Binding="{Binding Destination}" Width="Auto" MinWidth="120" />
+                <DataGridTextColumn x:Name="ColProtocol" Binding="{Binding Protocol}" Width="Auto" MinWidth="80" />
+                <DataGridTextColumn x:Name="ColLength" Binding="{Binding Length}" Width="Auto" MinWidth="70" />
+                <DataGridTextColumn x:Name="ColInfo" Binding="{Binding Info}" Width="*" MinWidth="160" />
+            </ui:DataGrid.Columns>
+        </ui:DataGrid>
+
+        <!-- Selected packet: header fields and hexadecimal dump -->
+        <TextBox x:Name="DetailBox" Grid.Row="4" Margin="0,8,0,0" Height="190" Visibility="Collapsed"
+                 IsReadOnly="True" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+    </Grid>
+</Page>

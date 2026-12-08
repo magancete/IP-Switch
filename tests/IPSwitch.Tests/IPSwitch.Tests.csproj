@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- JavaScriptSerializer, to test the persisted JSON of profiles -->
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\IPSwitch\IPSwitch.csproj" />
   </ItemGroup>
 

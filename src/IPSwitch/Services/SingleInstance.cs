@@ -44,6 +44,30 @@ namespace IPSwitch.Services
         /// <summary>Prefix of the command that asks the running instance to apply a profile.</summary>
         public const string ApplyCommand = "apply";
 
+        /// <summary>
+        /// Name suffix that separates copies running with an isolated data folder (<c>IPSWITCH_DATA_DIR</c>: tests,
+        /// development) from the regular instance, so they can run side by side. Empty for the regular instance.
+        /// </summary>
+        public static string InstanceSuffix { get; } = BuildInstanceSuffix(AppPaths.IsDataFolderOverridden ? AppPaths.DataFolder : null);
+
+        /// <summary>Mutex name of this process (<see cref="MutexName"/> plus <see cref="InstanceSuffix"/>).</summary>
+        public static string CurrentMutexName => MutexName + InstanceSuffix;
+
+        /// <summary>Pipe name of this process (<see cref="PipeName"/> plus <see cref="InstanceSuffix"/>).</summary>
+        public static string CurrentPipeName => PipeName + InstanceSuffix;
+
+        /// <summary>Builds the instance suffix for a data folder (pure function, testable).</summary>
+        /// <param name="isolatedDataFolder">Overridden data folder, or <see langword="null"/> for the regular instance.</param>
+        /// <returns>Empty, or <c>.</c> plus a stable 8-character hash of the folder (case-insensitive).</returns>
+        public static string BuildInstanceSuffix(string? isolatedDataFolder)
+        {
+            if (string.IsNullOrWhiteSpace(isolatedDataFolder)) return string.Empty;
+
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(Path.GetFullPath(isolatedDataFolder!).TrimEnd(System.IO.Path.DirectorySeparatorChar).ToUpperInvariant()));
+            return "." + BitConverter.ToString(hash, 0, 4).Replace("-", string.Empty);
+        }
+
         /// <summary>Time to wait for the pipe when checking whether an instance is running.</summary>
         public static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(1);
 
@@ -64,7 +88,7 @@ namespace IPSwitch.Services
         /// <returns>The instance owner, or <see langword="null"/> if another process already owns it.</returns>
         public static SingleInstance? TryAcquire()
         {
-            var mutex = new Mutex(true, MutexName, out bool createdNew);
+            var mutex = new Mutex(true, CurrentMutexName, out bool createdNew);
             if (createdNew) return new SingleInstance(mutex);
 
             mutex.Dispose();
@@ -87,7 +111,7 @@ namespace IPSwitch.Services
                 {
                     try
                     {
-                        using var server = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1,
+                        using var server = new NamedPipeServerStream(CurrentPipeName, PipeDirection.InOut, 1,
                             PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, CreatePipeSecurity());
                         await server.WaitForConnectionAsync(token).ConfigureAwait(false);
 
@@ -120,7 +144,7 @@ namespace IPSwitch.Services
         {
             try
             {
-                using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+                using var client = new NamedPipeClientStream(".", CurrentPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
                 client.Connect((int)(connectTimeout ?? DefaultConnectTimeout).TotalMilliseconds);
 
                 // The instance may need to bring its window to the front: Windows only allows it if we say so

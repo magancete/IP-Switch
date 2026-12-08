@@ -52,8 +52,9 @@ public partial class AddEditWindowViewModel : ObservableValidator
             LoadFrom(profile);
         }
 
-        // No red error markers right after opening the window
-        ClearErrors();
+        // A new profile opens without red markers; an existing one shows straight away what keeps it from being saved
+        if (isNew) ClearErrors();
+        else ValidateAllProperties();
         SaveCommand.NotifyCanExecuteChanged();
     }
 
@@ -129,6 +130,18 @@ public partial class AddEditWindowViewModel : ObservableValidator
     [NotifyDataErrorInfo]
     private string additionalGatewaysText = string.Empty;
 
+    /// <summary>VLAN ID as text: empty = leave the adapter's VLAN as it is, 0 = no VLAN, 1–4094.</summary>
+    [ObservableProperty]
+    [CustomValidation(typeof(AddEditWindowViewModel), nameof(ValidateVlan))]
+    [NotifyDataErrorInfo]
+    private string vlanText = string.Empty;
+
+    /// <summary>Adapters whose driver supports VLANs (loaded in the background when the editor opens).</summary>
+    private HashSet<string> _vlanAdapters = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the VLAN of the selected adapter can be set (its driver supports it).</summary>
+    public bool IsVlanSupported => _vlanAdapters.Contains(SelectedInterface);
+
     /// <summary>Gateway metric as text (1–9999).</summary>
     [ObservableProperty]
     [CustomValidation(typeof(AddEditWindowViewModel), nameof(ValidateMetric))]
@@ -165,6 +178,7 @@ public partial class AddEditWindowViewModel : ObservableValidator
     /// <summary>Whether the advanced section should start expanded (because it has values).</summary>
     public bool HasAdvancedValues =>
         !string.IsNullOrWhiteSpace(SecondaryAddressesText) || !string.IsNullOrWhiteSpace(AdditionalGatewaysText) ||
+        !string.IsNullOrWhiteSpace(VlanText) ||
         GatewayMetricText.Trim() != "1" ||
         !string.IsNullOrEmpty(Hotkey) || !string.IsNullOrEmpty(AutoApplySsid);
 
@@ -214,6 +228,7 @@ public partial class AddEditWindowViewModel : ObservableValidator
         Dns2 = NetworkService.IsSet(profile.SecondaryDNS) ? profile.SecondaryDNS : string.Empty;
         SecondaryAddressesText = string.Join(Environment.NewLine, profile.SecondaryAddresses ?? new List<string>());
         AdditionalGatewaysText = string.Join(Environment.NewLine, profile.AdditionalGateways ?? new List<string>());
+        VlanText = profile.VlanId?.ToString() ?? string.Empty;
         GatewayMetricText = profile.GatewayMetric.ToString();
         Notes = profile.Notes;
         SelectedColor = IPProfile.ColorPalette.Contains(profile.Color) ? profile.Color : string.Empty;
@@ -327,6 +342,32 @@ public partial class AddEditWindowViewModel : ObservableValidator
             : new ValidationResult(Loc.Get("Val_GatewaysInvalid"));
     }
 
+    /// <summary>Empty, or a VLAN ID 0–4094 on an adapter whose driver supports VLANs.</summary>
+    /// <param name="text">Value to validate.</param>
+    /// <param name="context">Context with the ViewModel instance.</param>
+    /// <returns>Validation result.</returns>
+    public static ValidationResult? ValidateVlan(string text, ValidationContext context)
+    {
+        var vm = (AddEditWindowViewModel)context.ObjectInstance;
+        if (!VlanService.TryParse(text, out int? id)) return new ValidationResult(Loc.Get("Val_VlanInvalid"));
+        if (id.HasValue && vm._vlanLoaded && !vm.IsVlanSupported) return new ValidationResult(Loc.Get("Vlan_Unsupported"));
+        return ValidationResult.Success;
+    }
+
+    /// <summary>Whether <see cref="_vlanAdapters"/> has been loaded (until then the VLAN is not checked against the driver).</summary>
+    private bool _vlanLoaded;
+
+    /// <summary>Loads which adapters support VLANs (WMI, background) and re-validates the field.</summary>
+    /// <returns>A task that completes when the information is loaded.</returns>
+    public async Task LoadVlanSupportAsync()
+    {
+        var adapters = await Task.Run(() => VlanService.GetAll().Keys.ToList());
+        _vlanAdapters = new HashSet<string>(adapters, StringComparer.OrdinalIgnoreCase);
+        _vlanLoaded = true;
+        OnPropertyChanged(nameof(IsVlanSupported));
+        ValidateAndRefresh(VlanText, nameof(VlanText));
+    }
+
     /// <summary>Integer metric between 1 and 9999.</summary>
     /// <param name="text">Value to validate.</param>
     /// <param name="context">Validation context.</param>
@@ -381,6 +422,7 @@ public partial class AddEditWindowViewModel : ObservableValidator
     partial void OnDns2Changed(string value) => ValidateAndRefresh(value, nameof(Dns2));
     partial void OnSecondaryAddressesTextChanged(string value) => ValidateAndRefresh(value, nameof(SecondaryAddressesText));
     partial void OnAdditionalGatewaysTextChanged(string value) => ValidateAndRefresh(value, nameof(AdditionalGatewaysText));
+    partial void OnVlanTextChanged(string value) => ValidateAndRefresh(value, nameof(VlanText));
     partial void OnGatewayMetricTextChanged(string value) => ValidateAndRefresh(value, nameof(GatewayMetricText));
     partial void OnHotkeyChanged(string value) => ValidateAndRefresh(value, nameof(Hotkey));
     partial void OnAutoApplySsidChanged(string value) => ValidateAndRefresh(value, nameof(AutoApplySsid));
@@ -388,6 +430,8 @@ public partial class AddEditWindowViewModel : ObservableValidator
     partial void OnSelectedInterfaceChanged(string value)
     {
         OnPropertyChanged(nameof(IsWifiInterface));
+        OnPropertyChanged(nameof(IsVlanSupported));
+        ValidateProperty(VlanText, nameof(VlanText));
         ValidateProperty(IsDhcp, nameof(IsDhcp));
         ValidateAndRefresh(AutoApplySsid, nameof(AutoApplySsid));
     }
@@ -435,6 +479,7 @@ public partial class AddEditWindowViewModel : ObservableValidator
         if (ValidateMetric(GatewayMetricText, new ValidationContext(this)) != ValidationResult.Success) return false;
         if (ValidateSecondaryAddresses(SecondaryAddressesText, new ValidationContext(this)) != ValidationResult.Success) return false;
         if (ValidateAdditionalGateways(AdditionalGatewaysText, new ValidationContext(this)) != ValidationResult.Success) return false;
+        if (ValidateVlan(VlanText, new ValidationContext(this)) != ValidationResult.Success) return false;
 
         if (!CreateProfileFromForm().IsValid) return false;
 
@@ -463,6 +508,7 @@ public partial class AddEditWindowViewModel : ObservableValidator
             ? new List<string>()
             : SplitLines(AdditionalGatewaysText).Select(l => IpUtils.TryNormalizeGateway(l, out var n) ? n : l).ToList(),
         GatewayMetric = int.TryParse(GatewayMetricText?.Trim(), out int metric) ? metric : 1,
+        VlanId = VlanService.TryParse(VlanText, out int? vlanId) ? vlanId : null,
         Notes = Notes.Trim(),
         Color = SelectedColor,
         Hotkey = Hotkey,

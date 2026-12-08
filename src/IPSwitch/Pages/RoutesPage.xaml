@@ -1,0 +1,75 @@
+<Page x:Class="IPSwitch.Pages.RoutesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
+      ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      mc:Ignorable="d"
+      Title="Routes">
+    <!--
+        IPv4 routing table: default and static routes (system routes on request), with adding and deleting.
+        Column headers are set in code because DataGridColumn does not support DynamicResource.
+    -->
+
+    <Grid Margin="0,0,0,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" ToolTip="{DynamicResource Common_Refresh}"
+                           Appearance="Secondary" Padding="12,8" Click="OnRefreshClick" />
+                <ui:Button Content="{DynamicResource Routes_Add}" Appearance="Primary" Icon="{ui:SymbolIcon Add24}"
+                           Padding="16,8" Margin="8,0,0,0" Click="OnAddClick" />
+            </StackPanel>
+            <CheckBox x:Name="ShowSystemBox" Content="{DynamicResource Routes_ShowSystem}" VerticalAlignment="Center"
+                      Click="OnShowSystemClick" />
+        </DockPanel>
+
+        <TextBlock Grid.Row="1" Margin="4,0,0,12" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="{DynamicResource Routes_Hint}" />
+
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Visibility="Collapsed" Margin="0,32" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="{DynamicResource Routes_Empty}" />
+
+        <ui:DataGrid x:Name="RoutesGrid" Grid.Row="2"
+                     AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
+                     SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="None"
+                     CanUserResizeColumns="True" CanUserReorderColumns="False"
+                     HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AlternationCount="2"
+                     RowBackground="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                     AlternatingRowBackground="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+            <ui:DataGrid.Columns>
+                <DataGridTextColumn x:Name="ColDestination" Binding="{Binding Destination}" Width="Auto" MinWidth="150" />
+                <DataGridTextColumn x:Name="ColGateway" Binding="{Binding GatewayText}" Width="Auto" MinWidth="130" />
+                <DataGridTextColumn x:Name="ColInterface" Binding="{Binding Interface}" Width="*" MinWidth="120" />
+                <DataGridTextColumn x:Name="ColMetric" Binding="{Binding Metric}" Width="Auto" MinWidth="70" />
+                <DataGridTemplateColumn x:Name="ColPersistent" Width="Auto" MinWidth="90" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ui:SymbolIcon Symbol="Checkmark12" FontSize="14" HorizontalAlignment="Left" Margin="12,0,0,0"
+                                           Visibility="{Binding IsPersistent, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="56" CanUserSort="False" CanUserResize="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ui:Button Icon="{ui:SymbolIcon Delete24}" Appearance="Secondary" HorizontalAlignment="Center"
+                                       ToolTip="{DynamicResource Common_Delete}" Click="OnDeleteClick" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </ui:DataGrid.Columns>
+        </ui:DataGrid>
+    </Grid>
+</Page>

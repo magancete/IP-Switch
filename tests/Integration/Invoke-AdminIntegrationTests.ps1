@@ -14,6 +14,8 @@
       - Startup scheduled task: elevated, no time limit, battery-proof (only if the user does not already have one).
       - Command line: --apply with exit codes 0 / 2.
       - Global hotkey registration and WLAN query.
+      - Static routes (Routes tab): add active and persistent routes, read them back and delete them.
+      - Packet capture (Capture tab): raw-socket capture of a ping to the gateway, saved and re-read as .pcap.
 
     WARNING: it temporarily changes the configuration of the given adapter (if it is the active
     connection, the computer is offline for 1-2 minutes). At the start it captures its configuration
@@ -30,6 +32,11 @@
 .PARAMETER Adapter
     Name of the test adapter.
 
+.PARAMETER VlanAdapter
+    Optional adapter whose driver has the "VLAN ID" property, to test changing the VLAN (it is set to 123 and
+    back to its original value). It can be a virtual adapter (e.g. "VMware Network Adapter VMnet1"); leave it
+    empty to skip the VLAN tests.
+
 .PARAMETER Log
     File the results are written to (PASS/FAIL per test).
 
@@ -41,7 +48,8 @@
 param(
     [Parameter(Mandatory)][string]$Exe,
     [Parameter(Mandatory)][string]$Adapter,
-    [Parameter(Mandatory)][string]$Log
+    [Parameter(Mandatory)][string]$Log,
+    [string]$VlanAdapter = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -219,6 +227,110 @@ try {
     Write-Result (Wait-Until { Get-Dhcp $Adapter }) 'CLI DHCP applied'
     $cli = Start-Process $Exe -ArgumentList '--apply "IT-Does-Not-Exist"' -Wait -PassThru
     Write-Result ($cli.ExitCode -eq 2) 'CLI unknown profile: exit 2' "exit $($cli.ExitCode)"
+
+    # 8b. VLAN through the driver's "VLAN ID" property (optional, on its own adapter)
+    if ($VlanAdapter) {
+        $info = [IPSwitch.Services.VlanService]::Get($VlanAdapter)
+        Write-Result ($null -ne $info) 'VLAN: adapter supports it' $(if ($info) { "current=$($info.Current) range=$($info.Minimum)-$($info.Maximum)" } else { 'no VLAN ID property' })
+        if ($info) {
+            $originalVlan = $info.Current
+            try {
+                $r = [IPSwitch.Services.VlanService]::Set($VlanAdapter, 123)
+                Write-Result $r.Success 'VLAN: set to 123' $r.Message
+                $now = (Get-NetAdapterAdvancedProperty -Name $VlanAdapter -RegistryKeyword VlanID).RegistryValue -join ''
+                Write-Result ($now -eq '123') 'VLAN: Windows reports 123' "RegistryValue=$now"
+                Write-Result ([IPSwitch.Services.VlanService]::Get($VlanAdapter).Current -eq 123) 'VLAN: VlanService reads 123'
+                $r = [IPSwitch.Services.VlanService]::Set($VlanAdapter, 5000)
+                Write-Result (-not $r.Success) 'VLAN: rejects 5000' $r.Message
+            }
+            finally {
+                $r = [IPSwitch.Services.VlanService]::Set($VlanAdapter, $originalVlan)
+                Write-Result ($r.Success -and [IPSwitch.Services.VlanService]::Get($VlanAdapter).Current -eq $originalVlan) 'VLAN: original value restored' "back to $originalVlan"
+            }
+        }
+    }
+
+    # 8c. Routes and packet capture (they need the adapter's gateway: after the CLI tests it is on DHCP, so wait for a lease)
+    $getGateway = { @(Get-NetRoute -InterfaceAlias $Adapter -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+        Sort-Object RouteMetric | ForEach-Object { $_.NextHop } | Where-Object { $_ -ne '0.0.0.0' }) | Select-Object -First 1 }
+    [void](Wait-Until { $null -ne (& $getGateway) -and @(Get-IPv4 $Adapter | Where-Object { $_ -notlike '169.254.*' }).Count -gt 0 } 45)
+    $gateway = @(Get-NetRoute -InterfaceAlias $Adapter -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+        Sort-Object RouteMetric | ForEach-Object { $_.NextHop } | Where-Object { $_ -ne '0.0.0.0' }) | Select-Object -First 1
+    $localIp = Get-IPv4 $Adapter | Where-Object { $_ -notlike '169.254.*' } | Select-Object -First 1
+    if (-not $gateway -or -not $localIp) {
+        Write-Result $false 'Routes and capture: adapter has an IPv4 address and a gateway' "ip=$localIp gw=$gateway"
+    } else {
+        $testRoutes = @(@{ Prefix = '198.51.100.0/24'; Persistent = $false }, @{ Prefix = '198.51.101.0/24'; Persistent = $true })
+        # Leftovers of an interrupted run would make the additions fail
+        foreach ($t in $testRoutes) {
+            foreach ($store in 'ActiveStore', 'PersistentStore') {
+                Remove-NetRoute -DestinationPrefix $t.Prefix -PolicyStore $store -Confirm:$false -ErrorAction SilentlyContinue
+            }
+        }
+        try {
+            foreach ($t in $testRoutes) {
+                $kind = $(if ($t.Persistent) { 'persistent' } else { 'active' })
+                $r = [IPSwitch.Services.RouteService]::AddAsync($t.Prefix, $gateway, $Adapter, 7, $t.Persistent).GetAwaiter().GetResult()
+                Write-Result $r.Success "Routes: add $kind $($t.Prefix) via $gateway" $r.Message
+                $store = $(if ($t.Persistent) { 'PersistentStore' } else { 'ActiveStore' })
+                $seen = @(Get-NetRoute -DestinationPrefix $t.Prefix -InterfaceAlias $Adapter -PolicyStore $store -ErrorAction SilentlyContinue)
+                Write-Result ($seen.Count -gt 0 -and $seen[0].NextHop -eq $gateway) "Routes: Windows has the $kind route" (($seen | ForEach-Object { "$($_.NextHop) m=$($_.RouteMetric)" }) -join '; ')
+                $entry = [IPSwitch.Services.RouteService]::GetRoutes() | Where-Object { $_.Destination -eq $t.Prefix -and $_.Interface -eq $Adapter } | Select-Object -First 1
+                Write-Result ($null -ne $entry -and $entry.Gateway -eq $gateway -and $entry.IsPersistent -eq $t.Persistent -and -not $entry.IsSystem) "Routes: RouteService lists the $kind route" $(if ($entry) { "gw=$($entry.Gateway) metric=$($entry.Metric) persistent=$($entry.IsPersistent)" } else { 'not listed' })
+                if ($entry) {
+                    $r = [IPSwitch.Services.RouteService]::DeleteAsync($entry).GetAwaiter().GetResult()
+                    $gone = Wait-Until { @(Get-NetRoute -DestinationPrefix $t.Prefix -InterfaceAlias $Adapter -ErrorAction SilentlyContinue).Count -eq 0 -and
+                        @(Get-NetRoute -DestinationPrefix $t.Prefix -InterfaceAlias $Adapter -PolicyStore PersistentStore -ErrorAction SilentlyContinue).Count -eq 0 } 10
+                    Write-Result ($r.Success -and $gone) "Routes: delete the $kind route" $r.Message
+                }
+            }
+        }
+        finally {
+            foreach ($t in $testRoutes) {
+                foreach ($store in 'ActiveStore', 'PersistentStore') {
+                    Remove-NetRoute -DestinationPrefix $t.Prefix -PolicyStore $store -Confirm:$false -ErrorAction SilentlyContinue
+                }
+            }
+        }
+
+        $capture = $null
+        try {
+            $capture = [IPSwitch.Services.PacketCapture]::Start([Net.IPAddress]::Parse($localIp))
+            Write-Result $true "Capture: raw socket started on $localIp"
+            $pinger = New-Object System.Net.NetworkInformation.Ping
+            for ($i = 0; $i -lt 3; $i++) { [void]$pinger.Send($gateway, 1000); Start-Sleep -Milliseconds 300 }
+            $pinger.Dispose()
+            Start-Sleep -Seconds 1
+            $packets = New-Object 'System.Collections.Generic.List[IPSwitch.Services.CapturedPacket]'
+            # ToArray instead of TryDequeue: PowerShell cannot pass a ValueTuple by reference
+            foreach ($item in $capture.Packets.ToArray()) {
+                $packet = [IPSwitch.Services.PacketParser]::Parse($item.Item1, [IPSwitch.Services.PacketParser]::LinkRawIp, $item.Item2)
+                $packet.Number = $packets.Count + 1
+                $packets.Add($packet)
+            }
+            $icmp = @($packets | Where-Object { $_.Protocol -eq 'ICMP' -and ($_.Source -eq $gateway -or $_.Destination -eq $gateway) })
+            $requests = @($icmp | Where-Object { $_.Info -like 'Echo request*' }).Count
+            $replies = @($icmp | Where-Object { $_.Info -like 'Echo reply*' }).Count
+            $protocols = ($packets | Group-Object Protocol | Sort-Object Count -Descending | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '
+            Write-Result ($packets.Count -gt 0) 'Capture: packets received' "$($packets.Count) packets: $protocols"
+            Write-Result ($replies -ge 3) 'Capture: incoming echo replies from the gateway' "$replies replies"
+            # Windows does not always hand outgoing packets to a raw socket: reported, never a failure
+            Write-Result $true 'Capture: outgoing echo requests (informative)' "$requests of 3 requests seen"
+
+            $pcap = Join-Path $dataDir 'it-capture.pcap'
+            $stream = [IO.File]::Create($pcap)
+            try { [IPSwitch.Services.PcapFile]::Write($stream, $packets, [IPSwitch.Services.PacketParser]::LinkRawIp) } finally { $stream.Dispose() }
+            $stream = [IO.File]::OpenRead($pcap)
+            try { $read = [IPSwitch.Services.PcapFile]::Read($stream, 100000) } finally { $stream.Dispose() }
+            Write-Result ($null -ne $read -and $read.Count -eq $packets.Count) 'Capture: saved and re-read as .pcap' "$($read.Count) packets, $((Get-Item $pcap).Length) bytes"
+        }
+        catch {
+            Write-Result $false 'Capture: raw socket capture' $_.Exception.InnerException.Message
+        }
+        finally {
+            if ($capture) { $capture.Dispose() }
+        }
+    }
 
     # 9. Global hotkeys and WLAN (no network changes)
     $window = New-Object System.Windows.Window

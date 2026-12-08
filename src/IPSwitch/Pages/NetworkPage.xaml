@@ -182,8 +182,8 @@
                 <DataGridTextColumn x:Name="ColIp" Binding="{Binding IPAddress}" Width="Auto" MinWidth="100" />
                 <DataGridTextColumn x:Name="ColMask" Binding="{Binding SubnetMask}" Width="Auto" MinWidth="100" />
                 <DataGridTextColumn x:Name="ColGateway" Binding="{Binding Gateway}" Width="Auto" MinWidth="100" />
-                <DataGridTextColumn x:Name="ColDns1" Binding="{Binding PrimaryDNS}" Width="Auto" MinWidth="90" />
-                <DataGridTextColumn x:Name="ColDns2" Binding="{Binding SecondaryDNS}" Width="Auto" MinWidth="90" />
+                <DataGridTextColumn x:Name="ColDns1" Binding="{Binding PrimaryDNS}" Width="Auto" MinWidth="110" />
+                <DataGridTextColumn x:Name="ColDns2" Binding="{Binding SecondaryDNS}" Width="Auto" MinWidth="125" />
                 <DataGridTextColumn x:Name="ColInterface" Binding="{Binding Interface}" Width="Auto" MinWidth="90" />
 
                 <!-- Fixed width: an Auto column could shrink after hiding other columns and clip the centered buttons -->

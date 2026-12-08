@@ -84,12 +84,18 @@ namespace IPSwitch.Services
         private static bool[] ComputeActiveFlags(IReadOnlyList<IPProfile> profiles)
         {
             var nics = NetworkService.GetAllInterfaces();
+            // WMI is only queried when some profile sets a VLAN
+            var vlans = profiles.Any(p => p.VlanId.HasValue)
+                ? VlanService.GetAll()
+                : new Dictionary<string, VlanInfo>(StringComparer.OrdinalIgnoreCase);
+
             return profiles
                 .Select(profile =>
                 {
                     var nic = nics.FirstOrDefault(n =>
                         string.Equals(n.Name, profile.Interface, StringComparison.OrdinalIgnoreCase));
-                    return nic?.OperationalStatus == OperationalStatus.Up && Matches(profile, nic);
+                    return nic?.OperationalStatus == OperationalStatus.Up && Matches(profile, nic) &&
+                           VlanMatches(profile, vlans);
                 })
                 .ToArray();
         }
@@ -107,6 +113,11 @@ namespace IPSwitch.Services
 
             return profiles;
         }
+
+        /// <summary>A profile that sets a VLAN only matches if the adapter currently has that VLAN.</summary>
+        private static bool VlanMatches(IPProfile profile, IReadOnlyDictionary<string, VlanInfo> vlans) =>
+            profile.VlanId is not int wanted ||
+            (vlans.TryGetValue(profile.Interface, out var current) && current.Current == wanted);
 
         /// <summary>Whether the adapter's current configuration matches the profile (primary address only).</summary>
         private static bool Matches(IPProfile profile, NetworkInterface nic)

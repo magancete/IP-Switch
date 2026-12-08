@@ -264,6 +264,9 @@ namespace IPSwitch.Services
                     }
                 }
 
+                // The VLAN is part of the snapshot so a rollback restores it too (null when the driver has no VLAN support)
+                profile.VlanId = VlanService.Get(nic.Name)?.Current;
+
                 if (HasStaticDns(nic.Id))
                 {
                     var dns = props.DnsAddresses
@@ -331,10 +334,34 @@ namespace IPSwitch.Services
         /// </summary>
         /// <param name="profile">Profile to apply.</param>
         /// <returns>The result; if a command fails, execution stops and its error output is returned.</returns>
-        public static Task<CommandResult> ApplyProfile(IPProfile profile) => Task.Run(() =>
+        public static Task<CommandResult> ApplyProfile(IPProfile profile)
+        {
+            // Localized texts are read here, on the calling (UI) thread
+            string vlanUnsupported = Loc.Get("Vlan_Unsupported");
+            return Task.Run(() => ApplyProfileCore(profile, vlanUnsupported));
+        }
+
+        /// <summary>Seconds to wait for the adapter to come back after its VLAN changes.</summary>
+        private const int VlanRestartTimeoutSeconds = 20;
+
+        private static CommandResult ApplyProfileCore(IPProfile profile, string vlanUnsupported)
         {
             try
             {
+                // The VLAN goes first: changing it restarts the adapter, which would drop addresses set before it
+                if (profile.VlanId is int vlanId)
+                {
+                    var vlan = VlanService.Get(profile.Interface);
+                    if (vlan == null) return new CommandResult(false, vlanUnsupported);
+
+                    if (vlan.Current != vlanId)
+                    {
+                        var changed = VlanService.Set(profile.Interface, vlanId);
+                        if (!changed.Success) return changed;
+                        WaitForAdapterUp(profile.Interface, TimeSpan.FromSeconds(VlanRestartTimeoutSeconds));
+                    }
+                }
+
                 foreach (string command in NetshCommands.BuildApplyCommands(profile))
                 {
                     var result = RunCommand("netsh", command);
@@ -347,7 +374,22 @@ namespace IPSwitch.Services
                 Debug.WriteLine($"[NetworkService] Error: {ex.Message}");
                 return new CommandResult(false, ex.Message);
             }
-        });
+        }
+
+        /// <summary>
+        /// Waits until the adapter is enabled again after a driver restart (VLAN change). An adapter without a cable
+        /// never reports "up": the wait ends at the timeout and the addresses are configured anyway.
+        /// </summary>
+        private static void WaitForAdapterUp(string interfaceName, TimeSpan timeout)
+        {
+            var deadline = DateTime.UtcNow + timeout;
+            Thread.Sleep(1500);   // The restart takes a moment to begin
+            while (DateTime.UtcNow < deadline)
+            {
+                if (FindInterface(interfaceName)?.OperationalStatus == OperationalStatus.Up) return;
+                Thread.Sleep(500);
+            }
+        }
 
         /// <summary>Releases and renews the adapter's DHCP lease (<c>ipconfig /renew</c>).</summary>
         /// <param name="interfaceName">Adapter name.</param>

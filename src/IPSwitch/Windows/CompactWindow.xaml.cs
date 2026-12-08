@@ -48,7 +48,11 @@ namespace IPSwitch.Windows
             RestoreSize();
             Loaded += (_, _) => RestorePosition();
             LocationChanged += (_, _) => SavePosition();
-            SizeChanged += (_, _) => SaveSize();
+            SizeChanged += (_, _) =>
+            {
+                KeepInsideWorkArea();
+                SaveSize();
+            };
         }
 
         /// <summary>Notification host of this window.</summary>
@@ -133,6 +137,19 @@ namespace IPSwitch.Windows
                 Left = screen.Right - ActualWidth - 16;
                 Top = screen.Bottom - ActualHeight - 16;
             }
+        }
+
+        /// <summary>
+        /// Keeps the window inside the screen work area when it grows: it is placed (bottom-right by default) before
+        /// the adapters are loaded, and growing afterwards would push its lower part below the taskbar or the screen.
+        /// </summary>
+        private void KeepInsideWorkArea()
+        {
+            if (!IsLoaded || WindowState != WindowState.Normal) return;
+
+            var area = SystemParameters.WorkArea;
+            double overflow = Top + ActualHeight - area.Bottom;
+            if (overflow > 0) Top = Math.Max(area.Top, Top - overflow - 8);
         }
 
         private void SavePosition()

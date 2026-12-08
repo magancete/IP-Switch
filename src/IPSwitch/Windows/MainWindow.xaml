@@ -10,7 +10,7 @@
                  Width="960"
                  Height="640"
                  MinWidth="540"
-                 MinHeight="420"
+                 MinHeight="530"
                  d:DesignHeight="680"
                  d:DesignWidth="1100"
                  ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
@@ -88,6 +88,26 @@
                     Icon="{ui:SymbolIcon NetworkAdapter16}"
                     NavigationCacheMode="Enabled"
                     TargetPageType="{x:Type pages:NetworkPage}" />
+                <ui:NavigationViewItem
+                    Content="{DynamicResource Nav_Tools}"
+                    Icon="{ui:SymbolIcon Wrench24}"
+                    NavigationCacheMode="Enabled"
+                    TargetPageType="{x:Type pages:ToolsPage}" />
+                <ui:NavigationViewItem
+                    Content="{DynamicResource Nav_Routes}"
+                    Icon="{ui:SymbolIcon BranchFork24}"
+                    NavigationCacheMode="Enabled"
+                    TargetPageType="{x:Type pages:RoutesPage}" />
+                <ui:NavigationViewItem
+                    Content="{DynamicResource Nav_Traffic}"
+                    Icon="{ui:SymbolIcon Pulse24}"
+                    NavigationCacheMode="Enabled"
+                    TargetPageType="{x:Type pages:TrafficPage}" />
+                <ui:NavigationViewItem
+                    Content="{DynamicResource Nav_Capture}"
+                    Icon="{ui:SymbolIcon DocumentSearch24}"
+                    NavigationCacheMode="Enabled"
+                    TargetPageType="{x:Type pages:CapturePage}" />
             </ui:NavigationView.MenuItems>
 
             <ui:NavigationView.FooterMenuItems>

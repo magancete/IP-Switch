@@ -1,0 +1,65 @@
+<Page x:Class="IPSwitch.Pages.TrafficPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:IPSwitch.Controls"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      Title="Traffic"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
+      ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      mc:Ignorable="d">
+    <!--
+        Traffic monitor: one card per connected adapter with its current download and upload rates and a live graph
+        of the last 60 seconds. Sampling runs only while the page is visible.
+    -->
+
+    <StackPanel Margin="0,0,0,24">
+        <TextBlock Margin="4,0,0,12" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="{DynamicResource Traffic_Hint}" />
+
+        <TextBlock x:Name="EmptyText" Visibility="Collapsed" Margin="0,32" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="{DynamicResource Traffic_Empty}" />
+
+        <ItemsControl x:Name="AdapterList" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ui:Card Margin="0,0,0,12" Padding="16">
+                        <StackPanel>
+                            <DockPanel>
+                                <!-- Current rates, with the color of each series as legend -->
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="ArrowDown24" FontSize="16" Margin="0,0,4,0"
+                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                   ToolTip="{DynamicResource Traffic_Download}" />
+                                    <TextBlock Text="{Binding DownText}" FontWeight="SemiBold" MinWidth="86" VerticalAlignment="Center" />
+                                    <ui:SymbolIcon Symbol="ArrowUp24" FontSize="16" Margin="12,0,4,0"
+                                                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                   ToolTip="{DynamicResource Traffic_Upload}" />
+                                    <TextBlock Text="{Binding UpText}" FontWeight="SemiBold" MinWidth="86" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Description}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <controls:TrafficGraph Height="120" Margin="0,12,0,8"
+                                                   Source="{Binding}" Version="{Binding Version}"
+                                                   DownloadBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                                   UploadBrush="{DynamicResource SystemFillColorCautionBrush}"
+                                                   GridBrush="{DynamicResource TextFillColorTertiaryBrush}" />
+
+                            <TextBlock Text="{Binding TotalText}" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ui:Card>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</Page>

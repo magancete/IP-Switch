@@ -38,5 +38,18 @@ namespace IPSwitch.Tests
         [Fact]
         public void MutexIsMachineWide() =>
             Assert.StartsWith(@"Global\", SingleInstance.MutexName);
+
+        [Fact]
+        public void RegularInstance_HasNoSuffix() =>
+            Assert.Equal(string.Empty, SingleInstance.BuildInstanceSuffix(null));
+
+        [Fact]
+        public void IsolatedDataFolders_GetAStableSeparateInstance()
+        {
+            string a = SingleInstance.BuildInstanceSuffix(@"C:\Temp\ipswitch-test");
+            Assert.Matches(@"^\.[0-9A-F]{8}$", a);
+            Assert.Equal(a, SingleInstance.BuildInstanceSuffix(@"c:\temp\IPSWITCH-TEST\"));
+            Assert.NotEqual(a, SingleInstance.BuildInstanceSuffix(@"C:\Temp\other"));
+        }
     }
 }

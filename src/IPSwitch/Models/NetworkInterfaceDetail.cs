@@ -48,6 +48,15 @@ namespace IPSwitch.Models
         /// <summary>Link speed with units.</summary>
         public string Speed { get; set; } = string.Empty;
 
+        /// <summary>Whether the adapter driver lets the app change its VLAN.</summary>
+        public bool SupportsVlan { get; set; }
+
+        /// <summary>Current VLAN ID (0 = no VLAN); only meaningful when <see cref="SupportsVlan"/> is true.</summary>
+        public int VlanId { get; set; }
+
+        /// <summary>VLAN as shown on the card ("20" or "None").</summary>
+        public string Vlan { get; set; } = string.Empty;
+
         /// <summary>Type for the icon: <c>WiFi</c> or <c>Ethernet</c>.</summary>
         public string InterfaceType { get; set; } = "Other";
     }

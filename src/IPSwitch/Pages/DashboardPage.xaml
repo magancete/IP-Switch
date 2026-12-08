@@ -148,54 +148,56 @@
                                             Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="{DynamicResource Dash_HiddenBadge}" FontSize="12"/>
                                     </Border>
-                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" Margin="0,0,8,0"/>
                                 </DockPanel>
 
                                 <TextBlock Text="{Binding Description}" FontSize="12"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            Margin="0,2,0,8" TextTrimming="CharacterEllipsis"/>
 
-                                <!-- IP data: enabled adapters only -->
-                                <StackPanel Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <!-- Responsive: 3, 2 or 1 column depending on the available width -->
-                                <UniformGrid Columns="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource WidthToColumns}}">
-                                    <StackPanel Margin="0,4,12,4">
+                                <!-- IP data (enabled adapters only), in a single responsive grid: 3, 2 or 1 column -->
+                                <UniformGrid Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                             Columns="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource WidthToColumns}}">
+                                    <StackPanel Margin="0,4,12,6">
                                         <TextBlock Text="{DynamicResource Dash_IPv4}" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Text="{Binding IpAddress, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
                                     </StackPanel>
-                                    <StackPanel Margin="0,4,12,4">
+                                    <StackPanel Margin="0,4,12,6">
                                         <TextBlock Text="{DynamicResource Dash_Mask}" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Text="{Binding SubnetMask, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
                                     </StackPanel>
-                                    <StackPanel Margin="0,4,12,4">
+                                    <StackPanel Margin="0,4,12,6">
                                         <TextBlock Text="{DynamicResource Dash_Gateway}" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Text="{Binding Gateway, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
                                     </StackPanel>
-                                    <StackPanel Margin="0,4,12,4">
+                                    <StackPanel Margin="0,4,12,6">
+                                        <TextBlock Text="{DynamicResource Dash_Dns}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Text="{Binding DnsServers, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,4,12,6">
                                         <TextBlock Text="{DynamicResource Dash_Mode}" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Text="{Binding Mode, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
                                     </StackPanel>
-                                    <StackPanel Margin="0,4,12,4">
+                                    <StackPanel Margin="0,4,12,6">
                                         <TextBlock Text="{DynamicResource Dash_Mac}" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Text="{Binding MacAddress, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
                                     </StackPanel>
-                                    <StackPanel Margin="0,4,12,4">
+                                    <StackPanel Margin="0,4,12,6">
                                         <TextBlock Text="{DynamicResource Dash_Speed}" Style="{StaticResource FieldLabel}"/>
                                         <TextBox Text="{Binding Speed, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
                                     </StackPanel>
+                                    <StackPanel Margin="0,4,12,6"
+                                                Visibility="{Binding SupportsVlan, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="{DynamicResource Dash_Vlan}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox Text="{Binding Vlan, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
+                                    </StackPanel>
                                 </UniformGrid>
 
-                                <Separator Margin="0,8" Opacity="0.3"/>
-
-                                <TextBlock Text="{DynamicResource Dash_Dns}" Style="{StaticResource FieldLabel}"/>
-                                <TextBox Text="{Binding DnsServers, Mode=OneWay}" Style="{StaticResource SelectableLabel}"/>
-                                </StackPanel>
-
-                                <!-- Adapter actions -->
-                                <!-- A single WrapPanel: buttons wrap to a new line when the window gets narrow -->
-                                <WrapPanel Margin="0,12,0,0" HorizontalAlignment="Right">
+                                <!-- Actions: the main ones as buttons, the rest in the "more" menu (Windows Settings style) -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                                     <!-- WiFi: opens the native Windows panel to search networks and connect -->
-                                    <ui:Button Appearance="Secondary" Margin="0,0,8,8"
+                                    <ui:Button Appearance="Secondary" Margin="0,0,8,0"
                                                Icon="{ui:SymbolIcon WifiSettings20}"
                                                Content="{DynamicResource Dash_WifiNetworks}"
                                                Click="OnWifiNetworksClick">
@@ -214,45 +216,46 @@
                                             </Style>
                                         </ui:Button.Style>
                                     </ui:Button>
-                                    <!-- Enabled adapter -->
-                                    <ui:Button Appearance="Primary" Margin="0,0,8,8"
-                                               Icon="{ui:SymbolIcon Save24}"
-                                               Content="{DynamicResource Dash_SaveAsProfile}"
-                                               Click="OnSaveAsProfileClick"
-                                               Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <ui:Button Appearance="Secondary" Margin="0,0,8,8"
+                                    <ui:Button Appearance="Secondary" Margin="0,0,8,0"
                                                Icon="{ui:SymbolIcon ArrowRepeatAll24}"
                                                Content="{DynamicResource Dash_RenewDhcp}"
                                                Click="OnRenewDhcpClick"
                                                Visibility="{Binding IsDhcp, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <ui:Button Appearance="Secondary" Margin="0,0,8,8"
-                                               Icon="{ui:SymbolIcon ArrowClockwise24}"
-                                               Content="{DynamicResource Dash_Restart}"
-                                               Click="OnRestartAdapterClick"
+                                    <ui:Button Appearance="Primary" Margin="0,0,8,0"
+                                               Icon="{ui:SymbolIcon Save24}"
+                                               Content="{DynamicResource Dash_SaveAsProfile}"
+                                               Click="OnSaveAsProfileClick"
                                                Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <ui:Button Appearance="Secondary" Margin="0,0,8,8"
-                                               Icon="{ui:SymbolIcon PlugDisconnected24}"
-                                               Content="{DynamicResource Dash_Disable}"
-                                               Click="OnDisableAdapterClick"
-                                               Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <!-- Disabled adapter -->
-                                    <ui:Button Appearance="Primary" Margin="0,0,8,8"
+                                    <!-- Disabled adapter: enabling it is the main action -->
+                                    <ui:Button Appearance="Primary" Margin="0,0,8,0"
                                                Icon="{ui:SymbolIcon PlugConnected24}"
                                                Content="{DynamicResource Dash_Enable}"
                                                Click="OnEnableAdapterClick"
                                                Visibility="{Binding IsEnabled, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
-                                    <!-- Hide / show -->
-                                    <ui:Button Appearance="Secondary" Margin="0,0,0,8"
-                                               Icon="{ui:SymbolIcon EyeOff24}"
-                                               Content="{DynamicResource Dash_Hide}"
-                                               Click="OnHideAdapterClick"
-                                               Visibility="{Binding IsHidden, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
-                                    <ui:Button Appearance="Secondary" Margin="0,0,0,8"
-                                               Icon="{ui:SymbolIcon Eye24}"
-                                               Content="{DynamicResource Dash_Unhide}"
-                                               Click="OnUnhideAdapterClick"
-                                               Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                </WrapPanel>
+                                    <ui:Button Appearance="Secondary" Icon="{ui:SymbolIcon MoreHorizontal24}"
+                                               ToolTip="{DynamicResource Dash_MoreActions}" Click="OnAdapterMoreClick">
+                                        <ui:Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{DynamicResource Dash_Restart}" Click="OnRestartAdapterClick"
+                                                          Icon="{ui:SymbolIcon ArrowClockwise24}"
+                                                          Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <MenuItem Header="{DynamicResource Dash_ChangeVlanMenu}" Click="OnChangeVlanClick"
+                                                          Icon="{ui:SymbolIcon Tag24}"
+                                                          Visibility="{Binding SupportsVlan, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <MenuItem Header="{DynamicResource Dash_Disable}" Click="OnDisableAdapterClick"
+                                                          Icon="{ui:SymbolIcon PlugDisconnected24}"
+                                                          Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <Separator Visibility="{Binding IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                <MenuItem Header="{DynamicResource Dash_Hide}" Click="OnHideAdapterClick"
+                                                          Icon="{ui:SymbolIcon EyeOff24}"
+                                                          Visibility="{Binding IsHidden, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                                                <MenuItem Header="{DynamicResource Dash_Unhide}" Click="OnUnhideAdapterClick"
+                                                          Icon="{ui:SymbolIcon Eye24}"
+                                                          Visibility="{Binding IsHidden, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            </ContextMenu>
+                                        </ui:Button.ContextMenu>
+                                    </ui:Button>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
                     </ui:Card>

@@ -46,7 +46,7 @@ flowchart TB
         TF[TrayFlyoutWindow]
         RP[RevertPromptWindow]
         AE[AddEditWindow]
-        Pages[Pages: Dashboard, Network, Settings]
+        Pages[Pages: Dashboard, Network, Tools, Routes, Traffic, Capture, Settings]
         QP[Controls/QuickPanel]
     end
     subgraph VM["ViewModels (CommunityToolkit.Mvvm)"]
@@ -105,7 +105,7 @@ flowchart TD
     G --> C[Pipe commands → Dispatcher:<br/>show → ShowFromTray<br/>apply → ApplyProfileAsync]
 ```
 
-- The mutex lives in the `Global\` namespace, so only one instance runs per computer even across sessions.
+- The mutex lives in the `Global\` namespace, so only one instance runs per computer even across sessions. Copies run with `IPSWITCH_DATA_DIR` add a hash of their data folder to the mutex and pipe names (`SingleInstance.InstanceSuffix`), so test and development copies run next to the regular instance.
 - **Elevation** (`Elevation`): the manifest is `asInvoker`, so opening the `.exe` never prompts by itself. An unelevated launch first sends its request over the pipe (granted to the same Windows user, elevated or not) and calls `AllowSetForegroundWindow` for the instance; only when nothing answers does it restart itself with `runas` — one UAC prompt — and, for `--apply`, wait for and return the elevated run's exit code. `IPSWITCH_NO_ELEVATION=1` keeps the process unelevated for UI tests.
 - **Start with Windows** (`StartupService`): `AppSettings.StartWithWindows` holds the choice and the `IPSwitch` scheduled task is registered from a full XML definition (logon trigger with a 10 s delay, `HighestAvailable`, no execution time limit, runs on battery). At every start the task is re-synchronized in the background, so moving or updating the `.exe` does not break it. The desktop shortcuts of the profiles are repaired the same way (`ShortcutService.RepairDesktopShortcuts`): an IP Switch `--apply` shortcut whose executable no longer exists is pointed to the running one; shortcuts to another existing copy are left alone. Copies run with `IPSWITCH_DATA_DIR` skip both repairs.
 - The pipe server handles one command at a time and replies with the outcome; the second process turns it into its exit code. If the owner does not answer (e.g. it is closing), the second process exits with an error instead of starting a second UI.
@@ -186,7 +186,7 @@ The icon is vector: `Resources/AppIcon.xaml` holds two `DrawingImage` resources 
 
 | Window | Behavior |
 |---|---|
-| `MainWindow` | Minimum width 600. Home: grid of 3/2/1 columns (`WidthToColumnsConverter`) and wrapping buttons. Profiles: hides DNS below 900 px and mask/gateway below 700 px. |
+| `MainWindow` | Minimum size 540 × 530 (the navigation rail needs that height for its seven items). Home: grid of 3/2/1 columns (`WidthToColumnsConverter`) and wrapping buttons. Profiles: hides DNS below 900 px and mask/gateway below 700 px. |
 | `CompactWindow` | Resizable; profile buttons wrap (`WrapPanel`). Minimum width 350 so the title-bar buttons never collapse; maximum height computed from the content so it shows exactly all adapters. Remembers size and position. |
 | `TrayFlyoutWindow` | Positioned next to the notification area and hidden when it loses focus. |
 | `AddEditWindow` | Resizable in width; scrollable content. |
@@ -208,6 +208,20 @@ The syntax is modern C#, but the BCL is .NET Framework 4.8's:
 - Mandatory XML documentation (`GenerateDocumentationFile`): the build warns (CS1591) about any undocumented public member. CI builds with warnings as errors.
 - Code comments and technical documentation are in English; `README.es.md` is the Spanish user guide.
 - Tests: [README › Tests](../README.md#tests). The integration tests use an isolated `IPSWITCH_DATA_DIR`.
+
+## VLANs
+
+`VlanService` reads the driver's `VlanID` advanced property through WMI (`root\StandardCimv2` › `MSFT_NetAdapterAdvancedPropertySettingData`, the same class as `Get-NetAdapterAdvancedProperty`), so no PowerShell process is needed. Writing through WMI `Put` over DCOM is refused by that class when the optional value is not set yet, so it does what `Set-NetAdapterAdvancedProperty` does underneath: it writes the value in the driver's subkey of the network adapter class key (matched by the GUID in the property's `InstanceID`) and restarts the adapter (`NetworkService.RestartAdapterAsync`). One VLAN per adapter, 0–4094 (drivers that report 4095 are capped: 802.1Q reserves it). `IPProfile.VlanId` is nullable: `null` leaves the adapter alone, 0 removes the VLAN. `NetworkService.ApplyProfile` sets the VLAN first (the driver restarts the adapter, which would drop addresses set before) and waits for the adapter to come back before running `netsh`; `CaptureCurrentConfig` stores the current VLAN so a rollback restores it; the active-profile detection compares it (WMI is only queried when some profile sets a VLAN). Multiple simultaneous VLANs (virtual adapters) would need Hyper-V or vendor tools and are out of scope.
+
+## Tools, routes, traffic and capture
+
+Four pages after *Profiles*, all cached and all doing their work off the UI thread:
+
+- **Tools** (`ToolsPage` + `NetworkTools`): ping (4 times or continuous) and traceroute (a ping per TTL) through `IcmpProbe`, which calls `IcmpSendEcho2Ex` because `System.Net.NetworkInformation.Ping` cannot choose the source address (IPv6 targets fall back to `Ping`); `PingSettings`/`TraceSettings` carry the advanced settings (source, count, interval, timeout, size, TTL, don't fragment; maximum hops, name resolution), DNS lookup (`Dns`), TCP port check (`TcpClient`, 32 at a time), subnet scan (ping + `SendARP` + reverse DNS, 48 at a time, capped at 1022 hosts) and public IP (`api.ipify.org`, only on request). Every tool reports `ToolRow`s (up to four text columns) into one grid whose headers change with the tool; one `CancellationTokenSource` stops whatever is running, also when leaving the page. `EnumerateHosts` and `TryParsePorts` are pure and tested.
+- **Routes** (`RoutesPage` + `RouteService`): reads `MSFT_NetRoute` (WMI `root\StandardCimv2`, IPv4; the persistent store marks routes that survive a restart) and writes with `netsh interface ipv4 add|delete route` through `NetworkService.RunNetshAsync`. `BuildAddCommand`, `BuildDeleteCommand`, `TryNormalizePrefix` and `IsSystemRoute` are pure and tested. The add dialog validates when accepting (a disabled primary button is hidden by the WPF-UI dialog template).
+- **Traffic** (`TrafficPage` + `TrafficAdapter` + `Controls/TrafficGraph`): one sample per second of `GetIPv4Statistics` per connected adapter, taken on the thread pool only while the page is loaded. `TrafficGraph` is a `FrameworkElement` drawn in `OnRender` (no chart library): filled download area, upload line, 60 samples, scale from `TrafficMath.NiceMaximum`.
+
+- **Capture** (`CapturePage` + `PacketCapture` + `PacketParser` + `PcapFile`): a raw socket bound to one local IPv4 address with `SIO_RCVALL` (`IOControlCode.ReceiveAll`), which needs elevation but no capture driver; that is why packets start at the IP header (pcap link type 101) and there is no ARP, MAC, VLAN, IPv6 or loopback. A background thread queues packets; a 250 ms `DispatcherTimer` moves up to 2000 per tick into the list (capped at 50,000), so the capture survives page changes without flooding the UI thread. `PacketParser` (pure, tested with hand-built packets) summarizes IPv4/IPv6, TCP, UDP, ICMP, ARP, DNS, DHCP, HTTP, TLS (SNI) and renders the detail text and hex dump; its `Matches` is the quick filter. `PcapFile` reads and writes classic pcap (Ethernet or raw IP; not pcapng). The page sets `ScrollViewer.CanContentScroll="False"` to opt out of the navigation view's outer scroll viewer: otherwise the grid gets infinite height and realizes every row.
 
 ## Updates
 

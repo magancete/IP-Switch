@@ -76,11 +76,21 @@ public partial class DashboardPageViewModel : ObservableObject
     private static List<NetworkInterfaceDetail> CollectDetails(DetailTexts texts)
     {
         var details = NetworkService.GetUsefulInterfaces().Select(n => CreateDetail(n, texts)).ToList();
+        var vlans = VlanService.GetAll();
 
         foreach (var disabled in AdapterService.GetDisabledAdapters())
         {
             if (details.Any(d => string.Equals(d.Name, disabled.Name, StringComparison.OrdinalIgnoreCase))) continue;
             details.Add(CreateDisabledDetail(disabled, texts));
+        }
+
+        // VLAN only for adapters whose driver supports it (and that are enabled: a disabled driver cannot be changed)
+        foreach (var detail in details.Where(d => d.IsEnabled))
+        {
+            if (!vlans.TryGetValue(detail.Name, out var vlan)) continue;
+            detail.SupportsVlan = true;
+            detail.VlanId = vlan.Current;
+            detail.Vlan = vlan.Current == 0 ? texts.None : vlan.Current.ToString();
         }
 
         return details;

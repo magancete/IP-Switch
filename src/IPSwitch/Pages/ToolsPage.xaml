@@ -1,0 +1,128 @@
+<Page x:Class="IPSwitch.Pages.ToolsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      ui:Design.Background="{DynamicResource ApplicationBackgroundBrush}"
+      ui:Design.Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      mc:Ignorable="d"
+      Title="Tools">
+    <!--
+        Network diagnostic tools: ping, traceroute, DNS lookup, TCP port check, subnet scan and public IP.
+        One tool at a time: choose it, type the target and run; results fill the table below and can be stopped.
+        Column headers are set in code because DataGridColumn does not support DynamicResource.
+    -->
+
+    <Grid Margin="0,0,0,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Tool, target and run/stop: wraps on narrow windows -->
+        <WrapPanel Grid.Row="0" Margin="0,0,0,4">
+            <ComboBox x:Name="ToolBox" MinWidth="170" Margin="0,0,8,8" SelectionChanged="OnToolChanged">
+                <ComboBoxItem Tag="Ping" Content="{DynamicResource Tools_Ping}" />
+                <ComboBoxItem Tag="Trace" Content="{DynamicResource Tools_Trace}" />
+                <ComboBoxItem Tag="Dns" Content="{DynamicResource Tools_Dns}" />
+                <ComboBoxItem Tag="Ports" Content="{DynamicResource Tools_Ports}" />
+                <ComboBoxItem Tag="Scan" Content="{DynamicResource Tools_Scan}" />
+                <ComboBoxItem Tag="PublicIp" Content="{DynamicResource Tools_PublicIp}" />
+            </ComboBox>
+            <ui:TextBox x:Name="TargetBox" Width="260" Margin="0,0,8,8" ClearButtonEnabled="True" KeyDown="OnInputKeyDown" />
+            <ui:TextBox x:Name="PortsBox" Width="200" Margin="0,0,8,8" Visibility="Collapsed" KeyDown="OnInputKeyDown"
+                        PlaceholderText="{DynamicResource Tools_PortsPlaceholder}" />
+            <CheckBox x:Name="ContinuousBox" Margin="0,0,12,8" VerticalAlignment="Center"
+                      Checked="OnContinuousChanged" Unchecked="OnContinuousChanged"
+                      Content="{DynamicResource Tools_Continuous}" ToolTip="{DynamicResource Tools_ContinuousTip}" />
+            <ui:Button x:Name="RunButton" Appearance="Primary" Margin="0,0,8,8" Padding="16,8"
+                       Icon="{ui:SymbolIcon Play24}" Content="{DynamicResource Tools_Run}" Click="OnRunClick" />
+        </WrapPanel>
+
+        <!-- Advanced settings of ping and traceroute (Tag: the tool each field belongs to, or Both) -->
+        <Expander x:Name="AdvancedPanel" Grid.Row="1" Margin="0,0,0,8" Header="{DynamicResource Tools_Advanced}">
+            <WrapPanel x:Name="AdvancedFields">
+                <StackPanel Tag="Both" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_Source}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ComboBox x:Name="SourceBox" MinWidth="250" />
+                </StackPanel>
+                <StackPanel Tag="Ping" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_Count}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox x:Name="CountBox" Width="120" KeyDown="OnInputKeyDown" />
+                </StackPanel>
+                <StackPanel Tag="Ping" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_Interval}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox x:Name="IntervalBox" Width="120" KeyDown="OnInputKeyDown" />
+                </StackPanel>
+                <StackPanel Tag="Both" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_Timeout}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox x:Name="TimeoutBox" Width="120" KeyDown="OnInputKeyDown" />
+                </StackPanel>
+                <StackPanel Tag="Ping" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_Size}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox x:Name="SizeBox" Width="120" KeyDown="OnInputKeyDown" />
+                </StackPanel>
+                <StackPanel Tag="Ping" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_Ttl}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox x:Name="TtlBox" Width="90" KeyDown="OnInputKeyDown" />
+                </StackPanel>
+                <StackPanel Tag="Trace" Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource Tools_MaxHops}" FontSize="12" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBox x:Name="HopsBox" Width="120" KeyDown="OnInputKeyDown" />
+                </StackPanel>
+                <CheckBox x:Name="DontFragmentBox" Tag="Ping" Margin="0,18,12,8" VerticalAlignment="Center"
+                          Content="{DynamicResource Tools_DontFragment}" ToolTip="{DynamicResource Tools_DontFragmentTip}" />
+                <CheckBox x:Name="ResolveBox" Tag="Trace" Margin="0,18,12,8" VerticalAlignment="Center"
+                          Content="{DynamicResource Tools_ResolveNames}" />
+            </WrapPanel>
+        </Expander>
+
+        <TextBlock x:Name="StatusText" Grid.Row="2" Margin="4,0,0,12" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+        <ui:DataGrid x:Name="ResultsGrid" Grid.Row="3"
+                     AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
+                     SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="None"
+                     CanUserResizeColumns="True" CanUserReorderColumns="False"
+                     HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AlternationCount="2"
+                     RowBackground="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                     AlternatingRowBackground="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+            <ui:DataGrid.Columns>
+                <DataGridTemplateColumn Width="36" CanUserSort="False" CanUserResize="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Ellipse Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#FF8A8A8A" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOk}" Value="True">
+                                                <Setter Property="Fill" Value="#FF3CC36B" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn x:Name="Col1" Binding="{Binding Col1}" Width="Auto" MinWidth="120" />
+                <DataGridTextColumn x:Name="Col2" Binding="{Binding Col2}" Width="Auto" MinWidth="160" />
+                <DataGridTextColumn x:Name="Col3" Binding="{Binding Col3}" Width="*" MinWidth="100" />
+                <DataGridTextColumn x:Name="Col4" Binding="{Binding Col4}" Width="Auto" MinWidth="100" />
+            </ui:DataGrid.Columns>
+        </ui:DataGrid>
+    </Grid>
+</Page>

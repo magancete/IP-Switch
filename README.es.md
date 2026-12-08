@@ -49,7 +49,9 @@ Cambiar una IP fija en Windows obliga a pasar cada vez por *Panel de control →
 | Detección del perfil activo | Línea de comandos `--apply "Oficina"` y accesos directos |
 | Importar/exportar en JSON | Comprobación de conectividad con reversión automática |
 
-**Adaptadores:** IP, máscara, puerta de enlace, DNS, MAC, velocidad y modo; renovar DHCP, reiniciar, habilitar/deshabilitar, vaciar la caché DNS, ocultar adaptadores (se recuerda) y abrir el panel de redes WiFi de Windows.
+**Adaptadores:** IP, máscara, puerta de enlace, DNS, MAC, velocidad, modo y VLAN; cambiar la VLAN, renovar DHCP, reiniciar, habilitar/deshabilitar, vaciar la caché DNS, ocultar adaptadores (se recuerda) y abrir el panel de redes WiFi de Windows.
+
+**Herramientas de red:** ping, traceroute, consulta DNS, comprobación de puertos TCP, escaneo de subred (IP, MAC y nombre) e IP pública; tabla de rutas IPv4 con alta y baja de rutas estáticas; gráfica de tráfico en vivo por adaptador; captura de paquetes con filtro, detalle y exportación a `.pcap` (sin instalar ningún driver).
 
 **Aplicación:** inglés y español con cambio en caliente, tema claro/oscuro/sistema, instancia única, inicio con Windows opcional, diseño responsivo y DPI por monitor.
 
@@ -63,6 +65,13 @@ Cambiar una IP fija en Windows obliga a pasar cada vez por *Panel de control →
 <tr>
 <td align="center"><img src="docs/images/settings.png" alt="Ajustes" width="420"><br><sub><b>Ajustes</b></sub></td>
 <td align="center"><img src="docs/images/editor.png" alt="Editor de perfiles" width="380"><br><sub><b>Editor de perfiles</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/tools.png" alt="Herramientas con un ping a la puerta de enlace" width="420"><br><sub><b>Herramientas</b> — ping, traceroute, DNS, puertos, escaneo de red</sub></td>
+<td align="center"><img src="docs/images/traffic.png" alt="Tráfico con gráficas en directo" width="420"><br><sub><b>Tráfico</b> — últimos 60 segundos por adaptador</sub></td>
+</tr>
+<tr>
+<td align="center" colspan="2"><img src="docs/images/capture.png" alt="Captura con un fichero .pcap abierto" width="520"><br><sub><b>Captura</b> — paquetes IPv4, filtro, detalle y .pcap para Wireshark</sub></td>
 </tr>
 </table>
 
@@ -92,6 +101,27 @@ Cambiar una IP fija en Windows obliga a pasar cada vez por *Panel de control →
 
 - **Vista reducida**: botón de la barra de título, junto a minimizar. Ventana pequeña y redimensionable con un botón por perfil; puede quedarse siempre visible y atenuarse cuando no está activa. Su alto se ajusta siempre a tus adaptadores.
 - **Icono de bandeja**: clic = panel rápido; doble clic = ventana; clic derecho = *Aplicar perfil ▸*. El tooltip muestra el perfil activo o la IP de cada adaptador.
+
+### VLAN
+
+Windows no tiene VLAN nativas en las ediciones de escritorio: las etiqueta el driver del adaptador, mediante su propiedad *VLAN ID* (una VLAN por adaptador). Si el driver la tiene, Inicio muestra la VLAN del adaptador y un botón **VLAN** para cambiarla, y los perfiles pueden fijar un *ID de VLAN* en *Avanzado* (0 quita la VLAN; vacío la deja como esté). El adaptador se reinicia unos segundos al cambiarla. Si un adaptador no muestra la opción, actualiza su driver desde la web del fabricante: los drivers antiguos (p. ej. Realtek de 2017) no incluyen la propiedad.
+
+### Herramientas, rutas y tráfico
+
+- **Herramientas**: elige una herramienta, escribe el destino y pulsa **Ejecutar**. *Ping* envía 4 pings, o uno por segundo hasta que lo detengas si marcas **Continuo**; *Traceroute* muestra cada router del camino; *Consulta DNS* resuelve nombres y direcciones IP en ambos sentidos; *Comprobar puertos* admite listas y rangos (`80, 443, 8000-8010`, hasta 1024 puertos); *Escanear subred* busca los dispositivos de una red de hasta 1022 direcciones (`192.168.1.0/24`) con su MAC y su nombre, útil para ver qué direcciones están libres antes de crear un perfil; *IP pública* muestra la dirección que usa tu conexión en Internet. El destino se rellena con tu puerta de enlace o tu red local. *Ping* y *Traceroute* tienen **Configuración avanzada**: la **dirección de origen** (desde cuál de tus IP, y por tanto por qué adaptador, salen los paquetes), el tiempo de espera y, en el ping, número de pings, intervalo, tamaño del paquete, TTL y *No fragmentar* (con un paquete grande revela la MTU del camino); en traceroute, saltos máximos y *Resolver nombres de host*.
+- **Rutas**: la tabla de rutas IPv4. **Añadir ruta** crea una ruta estática (destino como `10.8.0.0/16`, puerta de enlace, adaptador y métrica) que se aplica al momento y, con *Mantener tras reiniciar*, sobrevive a un reinicio. El botón de la papelera elimina una ruta. Las rutas que Windows mantiene por su cuenta (en vínculo, loopback, multidifusión) se ocultan salvo que marques *Mostrar rutas del sistema*.
+- **Tráfico**: velocidad de descarga y subida de cada adaptador conectado con una gráfica de los últimos 60 segundos, actualizada cada segundo mientras la página está abierta.
+
+### Captura de paquetes
+
+La pestaña **Captura** muestra en vivo los paquetes IPv4 de una de tus direcciones, sin instalar ningún driver de captura: elige la dirección (adaptador), pulsa **Iniciar** y cada paquete aparece con su hora, origen, destino, protocolo, longitud y un resumen (flags TCP, consultas y respuestas DNS, DHCP, ICMP, la primera línea de HTTP, el nombre del servidor en conexiones TLS…).
+
+- **Filtro**: palabras separadas por espacios que deben cumplirse todas: un protocolo (`tcp`, `dns`), un puerto (`443`), una dirección o su comienzo (`192.168.1.`) o un texto del resumen; con `!` delante se excluye (`!udp`).
+- **Detalle**: selecciona un paquete para ver los campos de sus cabeceras y el volcado hexadecimal.
+- **Guardar / abrir**: la captura (lo que muestra el filtro) se guarda como fichero `.pcap` clásico, que Wireshark abre; también se pueden abrir ficheros `.pcap` (Ethernet o IP).
+- La captura sigue en marcha mientras usas otras pestañas (lanza un ping en *Herramientas* y vuelve) y se detiene sola al llegar a 50 000 paquetes.
+
+Es un vistazo rápido, no un sustituto de Wireshark. Windows entrega estos paquetes a partir de la cabecera IP, así que no hay tramas Ethernet (ni ARP, ni direcciones MAC, ni etiquetas VLAN), ni tráfico IPv6 o de loopback, y pueden faltar algunos paquetes salientes. Para algo más profundo, guarda la captura y ábrela en Wireshark, o captura allí.
 
 ### Atajos y WiFi automática
 
@@ -133,7 +163,7 @@ Con *Buscar actualizaciones* activado, IP Switch muestra una barra en la parte s
 
 - Los datos **nunca** se guardan junto al ejecutable. Los de versiones portables anteriores (`IPSwitch-data` junto al `.exe`) se copian la primera vez.
 - La variable de entorno `IPSWITCH_DATA_DIR` cambia la carpeta (uso totalmente portable, pruebas).
-- IP Switch no recopila nada. La comprobación de actualizaciones es opcional; solo se descarga una versión nueva al pulsar *Actualizar ahora*, y solo se instala si su SHA-256 coincide con el publicado. *Informar de un error* abre GitHub en tu navegador; no se envía nada automáticamente.
+- IP Switch no recopila nada. La comprobación de actualizaciones es opcional; solo se descarga una versión nueva al pulsar *Actualizar ahora*, y solo se instala si su SHA-256 coincide con el publicado. *Informar de un error* abre GitHub en tu navegador; no se envía nada automáticamente. La herramienta *IP pública* consulta `api.ipify.org` solo cuando la ejecutas; las demás solo hablan con los hosts que escribas. Los paquetes capturados se quedan en memoria hasta que vacíes la lista o cierres la aplicación, y solo se escriben en el fichero `.pcap` que decidas guardar.
 
 ## Compilar desde el código
 

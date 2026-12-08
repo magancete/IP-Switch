@@ -7,6 +7,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-08
+
+### Fixed
+
+- The compact view could open partly below the screen the first time: it was placed before its adapters were loaded and then grew downwards. It now stays inside the work area as it grows.
+
+### Added
+
+- **Tools tab**: ping (4 times or continuous; advanced settings for source address, count, interval, timeout, packet size, TTL and *don't fragment*), traceroute (source address, timeout, maximum hops, host names), DNS lookup, TCP port check, subnet scan (IP address, MAC address and name of every device that answers) and public IP. The target defaults to the gateway or the local network.
+- **Routes tab**: the IPv4 routing table, with **Add route** (destination, gateway, adapter, metric, optionally kept after restart) and delete. System routes are hidden by default.
+- **Capture tab**: live list of the IPv4 packets of an adapter (raw socket, no capture driver to install) with protocol summaries (TCP, UDP, ICMP, DNS, DHCP, HTTP, TLS server names…), a quick filter, header fields and hex dump of the selected packet, and opening and saving classic `.pcap` files for Wireshark.
+- **Traffic tab**: live download and upload rate of every connected adapter with a graph of the last 60 seconds.
+- **VLANs.** Adapters whose driver has the "VLAN ID" property (most Intel, Realtek, Broadcom and VMware drivers) show their VLAN on the home page, with a **VLAN** button to change it. Profiles have an optional *VLAN ID* in *Advanced*: the adapter is moved to that VLAN before the addresses are applied (0 removes it, empty leaves it as it is), the rollback snapshot restores it, and the active-profile detection takes it into account. One VLAN per adapter; the adapter restarts for a few seconds when it changes.
+
+### Changed
+
+- **Cleaner home page.** Each adapter card shows all its data (IP, mask, gateway, DNS, mode, MAC, speed, VLAN) in one responsive grid of up to four columns, and only the main actions as buttons (*Save as profile*, plus *Renew DHCP* or *WiFi networks* when they apply); *Restart*, *Change VLAN*, *Disable* and *Hide* moved to a **⋯** menu, as in Windows Settings. Long adapter names are trimmed instead of covering the status badge.
+- The minimum height of the main window is now 530 px (was 420) so the navigation rail fits the new tabs.
+- The profile editor now marks the invalid fields as soon as an existing profile with errors is opened, so it is clear why it cannot be saved.
+- The secondary DNS column of the profiles table appears only when there is room for its full header.
+- Copies started with an isolated data folder (`IPSWITCH_DATA_DIR`, for tests and development) are now a separate single instance, so they can run next to the regular one.
+
 ## [1.0.3] - 2026-10-22
 
 ### Changed
@@ -54,7 +76,8 @@ Initial release.
 - Single instance, optional start with Windows, optional update check.
 - Data stored in `%AppData%\IPSwitch`.
 
-[Unreleased]: https://github.com/magancete/IP-Switch/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/magancete/IP-Switch/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/magancete/IP-Switch/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/magancete/IP-Switch/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/magancete/IP-Switch/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/magancete/IP-Switch/compare/v1.0.0...v1.0.1

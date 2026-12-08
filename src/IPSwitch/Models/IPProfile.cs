@@ -54,6 +54,12 @@ namespace IPSwitch.Models
         /// </summary>
         [ObservableProperty] private List<string> _additionalGateways = new();
 
+        /// <summary>
+        /// VLAN the adapter is set to before applying the addresses: 1–4094, 0 = no VLAN, <see langword="null"/> = leave
+        /// the adapter's VLAN as it is. Requires a driver with the "VLAN ID" property (see <see cref="VlanService"/>).
+        /// </summary>
+        [ObservableProperty] private int? _vlanId;
+
         /// <summary>Gateway metric (1–9999). Lower values take priority.</summary>
         [ObservableProperty] private int _gatewayMetric = 1;
 
@@ -120,6 +126,7 @@ namespace IPSwitch.Models
             if (NetworkService.IsSet(PrimaryDNS) && !IpUtils.IsValidIPv4(PrimaryDNS)) return "Val_IpInvalid";
             if (NetworkService.IsSet(SecondaryDNS) && !IpUtils.IsValidIPv4(SecondaryDNS)) return "Val_IpInvalid";
             if (GatewayMetric < 1 || GatewayMetric > 9999) return "Val_MetricInvalid";
+            if (VlanId is < 0 or > VlanService.MaximumId) return "Val_VlanInvalid";
             if (!string.IsNullOrEmpty(Hotkey) && !HotkeyService.TryParse(Hotkey, out _, out _)) return "Val_HotkeyInvalid";
 
             return null;
@@ -142,6 +149,7 @@ namespace IPSwitch.Models
             SecondaryAddresses = new List<string>(SecondaryAddresses ?? new List<string>()),
             AdditionalGateways = new List<string>(AdditionalGateways ?? new List<string>()),
             GatewayMetric = GatewayMetric,
+            VlanId = VlanId,
             Notes = Notes,
             Color = Color,
             Hotkey = Hotkey,

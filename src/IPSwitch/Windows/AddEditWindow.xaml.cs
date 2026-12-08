@@ -34,7 +34,11 @@ public partial class AddEditWindow : FluentWindow
         Topmost = App.Settings.AlwaysOnTop;
         FitToWorkArea();
         AdvancedExpander.IsExpanded = ViewModel.HasAdvancedValues;
-        Loaded += (_, _) => NameBox.Focus();
+        Loaded += async (_, _) =>
+        {
+            NameBox.Focus();
+            await ViewModel.LoadVlanSupportAsync();
+        };
     }
 
     /// <summary>Form ViewModel.</summary>

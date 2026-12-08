@@ -21,7 +21,8 @@
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             <converters:StringToBrushConverter x:Key="ColorBrush" />
             <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
-            <converters:WidthToColumnsConverter x:Key="WidthToColumns" ColumnWidth="190" MaxColumns="3" />
+            <!-- Home card fields: 4 columns on wide windows (8 fields = 2 tidy rows), down to 1 on very narrow ones -->
+            <converters:WidthToColumnsConverter x:Key="WidthToColumns" ColumnWidth="150" MaxColumns="4" />
 
             <!--
                 Extra title-bar button that looks like minimize/maximize/close:

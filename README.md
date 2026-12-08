@@ -47,6 +47,7 @@ Changing a static IP in Windows means digging through *Control Panel → Network
 **Profiles**
 - Static IP or DHCP, mask, gateway with metric, primary/secondary DNS
 - Additional IP addresses and additional gateways (with metrics) on the same adapter
+- VLAN per profile, on adapters whose driver supports it
 - Color label, notes, duplicate, search and sort
 - Active profile detection
 - Import/export as JSON
@@ -68,9 +69,15 @@ Changing a static IP in Windows means digging through *Control Panel → Network
 
 **Adapters**
 - IP, mask, gateway, DNS, MAC, speed and mode at a glance
-- Renew DHCP, restart, enable/disable, flush DNS
+- Renew DHCP, restart, enable/disable, flush DNS, change the VLAN
 - Hide adapters you never use (remembered)
 - Open the Windows WiFi networks panel
+
+**Network tools**
+- Ping, traceroute, DNS lookup, TCP port check, subnet scan (IP, MAC, name) and public IP
+- IPv4 routing table: add and delete static routes
+- Live traffic graph per adapter
+- Packet capture with filter, packet detail and `.pcap` export (no driver to install)
 
 </td>
 <td valign="top">
@@ -95,6 +102,13 @@ Changing a static IP in Windows means digging through *Control Panel → Network
 <tr>
 <td align="center"><img src="docs/images/settings.png" alt="Settings page" width="420"><br><sub><b>Settings</b></sub></td>
 <td align="center"><img src="docs/images/editor.png" alt="Profile editor" width="380"><br><sub><b>Profile editor</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/tools.png" alt="Tools page with a ping to the gateway" width="420"><br><sub><b>Tools</b> — ping, traceroute, DNS, ports, subnet scan</sub></td>
+<td align="center"><img src="docs/images/traffic.png" alt="Traffic page with live graphs" width="420"><br><sub><b>Traffic</b> — last 60 seconds per adapter</sub></td>
+</tr>
+<tr>
+<td align="center" colspan="2"><img src="docs/images/capture.png" alt="Capture page with a .pcap file open" width="520"><br><sub><b>Capture</b> — IPv4 packets, filter, detail and .pcap for Wireshark</sub></td>
 </tr>
 </table>
 
@@ -124,6 +138,27 @@ Changing a static IP in Windows means digging through *Control Panel → Network
 
 - **Compact view** — title-bar button next to minimize. A small, resizable window with one button per profile; it can stay on top and fade when inactive. Its height always fits all your adapters.
 - **Tray icon** — click for the quick panel, double-click for the window, right-click for *Apply profile ▸*. The tooltip shows the active profile or IP of each adapter.
+
+### VLANs
+
+Windows has no built-in VLAN support on desktop editions: tagging is done by the network adapter driver, through its *VLAN ID* property (one VLAN per adapter). When the driver has it, the home page shows the adapter's VLAN and a **VLAN** button to change it, and profiles can set a *VLAN ID* in *Advanced* (0 removes the VLAN; empty leaves it as it is). The adapter restarts for a few seconds when the VLAN changes. If an adapter does not show the option, update its driver from the manufacturer's website: older drivers (e.g. Realtek from 2017) do not expose the property.
+
+### Tools, routes and traffic
+
+- **Tools**: pick a tool, type the target and press **Run**. *Ping* sends 4 pings, or one per second until you stop it when **Continuous** is ticked; *Traceroute* lists every router on the way; *DNS lookup* resolves names and IP addresses in both directions; *Port check* accepts lists and ranges (`80, 443, 8000-8010`, up to 1024 ports); *Subnet scan* finds the devices of a network of up to 1022 addresses (`192.168.1.0/24`) with their MAC address and name, handy to see which addresses are free before creating a profile; *Public IP* shows the address your connection uses on the Internet. The target defaults to your gateway or your local network. *Ping* and *Traceroute* have **Advanced settings**: the **source address** (which of your IP addresses, and so which adapter, the packets leave from), timeout and, for ping, number of pings, interval, packet size, TTL and *Don't fragment* (with a large packet it reveals the path MTU); for traceroute, maximum hops and *Resolve host names*.
+- **Routes**: the IPv4 routing table. **Add route** creates a static route (destination such as `10.8.0.0/16`, gateway, adapter, metric) that takes effect immediately and, with *Keep after restart*, survives a reboot. The bin button deletes a route. Routes that Windows maintains by itself (on-link, loopback, multicast) are hidden unless you tick *Show system routes*.
+- **Traffic**: download and upload rate of every connected adapter with a graph of the last 60 seconds, updated every second while the page is open.
+
+### Packet capture
+
+The **Capture** tab shows the IPv4 packets of one of your addresses as they happen, without installing a capture driver: choose the address (adapter), press **Start** and each packet appears with its time, source, destination, protocol, length and a summary (TCP flags, DNS queries and answers, DHCP, ICMP, the first line of HTTP, the server name of TLS connections…).
+
+- **Filter**: words separated by spaces that must all match: a protocol (`tcp`, `dns`), a port (`443`), an address or its beginning (`192.168.1.`) or a text of the summary; `!` in front excludes (`!udp`).
+- **Detail**: select a packet to see its header fields and a hexadecimal dump.
+- **Save / open**: the capture (what the filter shows) is saved as a classic `.pcap` file that Wireshark opens; `.pcap` files (Ethernet or raw IP) can be opened too.
+- The capture keeps running while you use other tabs (run a ping in *Tools* and come back) and stops by itself at 50,000 packets.
+
+It is a quick look, not a replacement for Wireshark. Windows delivers these packets from the IP header on, so there are no Ethernet frames (no ARP, MAC addresses or VLAN tags) and no IPv6 or loopback traffic, and some outgoing packets may be missing. For anything deeper, save the capture and open it in Wireshark, or capture there.
 
 ### Hotkeys and WiFi auto-switch
 
@@ -165,7 +200,7 @@ With *Check for updates* on, IP Switch shows a bar at the top of the window when
 
 - Data is **never** stored next to the executable, so the `.exe` can be replaced or live in a read-only folder. Data from older portable builds (`IPSwitch-data` next to the `.exe`) is copied on first run.
 - The `IPSWITCH_DATA_DIR` environment variable overrides the folder (fully portable setups, tests).
-- IP Switch collects nothing. The optional update check queries `api.github.com`; a new version is only downloaded when you click *Update now*, and it is installed only if its SHA-256 matches the one published with the release. Feedback opens GitHub in your browser; nothing is sent automatically.
+- IP Switch collects nothing. The optional update check queries `api.github.com`; a new version is only downloaded when you click *Update now*, and it is installed only if its SHA-256 matches the one published with the release. Feedback opens GitHub in your browser; nothing is sent automatically. The *Public IP* tool contacts `api.ipify.org` only when you run it; the other tools talk only to the hosts you type. Captured packets stay in memory until you clear the list or close the app, and are written only to the `.pcap` file you choose to save.
 
 ## Building from source
 

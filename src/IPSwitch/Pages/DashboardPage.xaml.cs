@@ -62,6 +62,17 @@ namespace IPSwitch.Pages
                 _refreshDebounce.Start();
             }));
 
+        /// <summary>Opens the adapter's "more actions" menu below its button.</summary>
+        private void OnAdapterMoreClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { ContextMenu: { } menu } button) return;
+
+            menu.DataContext = button.DataContext;
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+
         private static NetworkInterfaceDetail? GetDetail(object sender) =>
             (sender as FrameworkElement)?.DataContext as NetworkInterfaceDetail;
 
@@ -129,6 +140,24 @@ namespace IPSwitch.Pages
             if (GetDetail(sender) is not { } detail) return;
             await RunAdapterActionAsync(() => AdapterService.SetEnabledAsync(detail.Name, enabled: true),
                 Loc.Format("Dash_EnableDone", detail.Name), sender);
+        }
+
+        /// <summary>Asks for the new VLAN of the adapter and applies it (the adapter restarts for a few seconds).</summary>
+        private async void OnChangeVlanClick(object sender, RoutedEventArgs e)
+        {
+            if (GetDetail(sender) is not { } detail || Main == null) return;
+
+            int? vlanId = await Main.AskVlanAsync(detail.Name, detail.VlanId);
+            if (vlanId is not int id || id == detail.VlanId) return;
+
+            string done = id == 0 ? Loc.Format("Dash_VlanRemoved", detail.Name) : Loc.Format("Dash_VlanDone", detail.Name, id);
+            await RunAdapterActionAsync(async () =>
+            {
+                var result = await VlanService.SetAsync(detail.Name, id);
+                // Active profiles depend on the VLAN too
+                if (result.Success) await ProfileService.DetectActiveProfilesAsync();
+                return result;
+            }, done, sender);
         }
 
         private void OnWifiNetworksClick(object sender, RoutedEventArgs e)

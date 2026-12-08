@@ -215,6 +215,13 @@ namespace IPSwitch.Windows
             }.Show();
         }
 
+        /// <summary>Asks for the VLAN of an adapter in a dialog of the main window.</summary>
+        /// <param name="adapter">Adapter name.</param>
+        /// <param name="current">Current VLAN ID (0 = none).</param>
+        /// <returns>The chosen VLAN ID (0 = none), or <see langword="null"/> if cancelled.</returns>
+        public Task<int?> AskVlanAsync(string adapter, int current) =>
+            DialogService.AskVlanAsync(RootContentDialog, adapter, current);
+
         /// <summary>Shows a confirmation dialog in the main window.</summary>
         /// <param name="title">Title.</param>
         /// <param name="message">Message.</param>

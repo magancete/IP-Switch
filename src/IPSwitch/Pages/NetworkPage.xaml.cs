@@ -30,6 +30,9 @@ namespace IPSwitch.Pages
         /// <summary>Grid width below which the DNS columns are hidden.</summary>
         private const double HideDnsBelow = 900;
 
+        /// <summary>Grid width below which the secondary DNS column is hidden (its header is the longest).</summary>
+        private const double HideSecondaryDnsBelow = 1050;
+
         /// <summary>Grid width below which the mask and gateway columns are hidden as well.</summary>
         private const double HideAddressingBelow = 700;
 
@@ -105,7 +108,7 @@ namespace IPSwitch.Pages
             ColMask.Visibility = ToVisibility(settings.ShowSubnetMask && roomForAddressing);
             ColGateway.Visibility = ToVisibility(settings.ShowGateway && roomForAddressing);
             ColDns1.Visibility = ToVisibility(settings.ShowPrimaryDns && roomForDns);
-            ColDns2.Visibility = ToVisibility(settings.ShowSecondaryDns && roomForDns);
+            ColDns2.Visibility = ToVisibility(settings.ShowSecondaryDns && width >= HideSecondaryDnsBelow);
             ColInterface.Visibility = ToVisibility(settings.ShowInterface && width >= HideInterfaceBelow);
             ColIp.Visibility = ToVisibility(width >= HideIpBelow);
             RestoreColumnWidths();
